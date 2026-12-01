@@ -214,6 +214,63 @@ export async function getPromotionsByType(type, programId = "") {
   });
 }
 
+export async function getOrderPromotionOptions() {
+  const promotions = await getPromotions();
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(new Date());
+  const isActive = item =>
+    Number(item.programTrangThai ?? item.trangThai ?? 1) !== 0 &&
+    Number(item.trangThai ?? 1) !== 0 &&
+    Number(item.isDeleted ?? 0) !== 1 &&
+    item.ngayBD <= today &&
+    item.ngayKT >= today;
+
+  const invoicePrograms = new Map();
+  promotions.filter(item => item.type === "Theo hóa đơn" && isActive(item)).forEach(item => {
+    const key = String(item.programId);
+    if (!invoicePrograms.has(key)) {
+      invoicePrograms.set(key, {
+        value: `invoice:${key}`,
+        type: "invoice",
+        programId: item.programId,
+        name: item.name,
+        rules: []
+      });
+    }
+    invoicePrograms.get(key).rules.push({
+      minTotal: Number(item.minTotal) || 0,
+      phanTram: Number(item.phanTram) || 0
+    });
+  });
+
+  const invoiceOptions = [...invoicePrograms.values()].map(item => {
+    item.rules.sort((a, b) => a.minTotal - b.minTotal);
+    const highestDiscount = Math.max(...item.rules.map(rule => rule.phanTram));
+    const lowestThreshold = item.rules[0].minTotal;
+    return {
+      ...item,
+      label: `${item.name} — giảm tối đa ${highestDiscount}% từ ${new Intl.NumberFormat("vi-VN").format(lowestThreshold)} ₫`
+    };
+  });
+  const voucherOptions = promotions
+    .filter(item => item.type === "Theo voucher" && isActive(item) && Number(item.soLuongHienTai ?? item.soLuong ?? 0) > 0)
+    .map(item => ({
+      value: `voucher:${encodeURIComponent(String(item.programId))}:${encodeURIComponent(String(item.maVoucher))}`,
+      type: "voucher",
+      programId: item.programId,
+      voucherId: item.maVoucher,
+      phanTram: Number(item.phanTram) || 0,
+      soLuongHienTai: Number(item.soLuongHienTai ?? item.soLuong ?? 0),
+      label: `${item.name} — voucher ${item.maVoucher}, giảm ${Number(item.phanTram) || 0}% (còn ${Number(item.soLuongHienTai ?? item.soLuong ?? 0)})`
+    }));
+
+  return [...invoiceOptions, ...voucherOptions];
+}
+
 export async function createPromotionsBulk(program, rules) {
   const rawPrograms = await fetchTables(["CHUONGTRINHKHUYENMAI"]);
   const allPrograms = rawPrograms.CHUONGTRINHKHUYENMAI || [];

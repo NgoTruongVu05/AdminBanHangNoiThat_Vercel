@@ -73,6 +73,7 @@ export function bindDomSearch({
   defaultKeys = ["code", "name"],
   defaultLabel = "Mã và tên",
   getFieldValue = null,
+  rowFilter = null,
    sideFilters = []
 } = {}) {
   const search = document.querySelector("#search");
@@ -133,6 +134,7 @@ export function bindDomSearch({
           }
         }
       }
+      if (show && typeof rowFilter === "function") show = rowFilter(row, rowIndex);
       row.style.display = show ? "" : "none";
       if (show) visible += 1;
     });
@@ -157,6 +159,7 @@ export function bindDomSearch({
     if (el) el.onchange = () => applyFilter(search.value);
   });
   applyFilter(initialQuery ?? "");
+  return applyFilter;
 }
 export function showAddForm({ title, fields, onSubmit }) {
   const backdrop = document.createElement("div");

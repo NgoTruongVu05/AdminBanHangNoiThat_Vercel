@@ -1,4 +1,4 @@
-import { fetchTables, updateRecord } from "./apiClient.js";
+import { fetchTables, insertRecord, updateRecord, deleteRecord } from "./apiClient.js";
 import { cached, date, field, moneyText, invalidate } from "./modelUtils.js";
 
 export async function getOrders() {
@@ -15,6 +15,11 @@ export async function getOrders() {
         String(field(entry, "cccd")) === String(field(item, "cccd_nhanVien"))
       );
       const statusText = orderStatusText(trangThai);
+      const promotionId = field(item, "id_maCTKM");
+      const voucherId = field(item, "id_voucher");
+      const hasPromotion = [promotionId, voucherId].some(value =>
+        value != null && String(value).trim() !== "" && String(value).trim() !== "0"
+      );
       return [
         `HD${field(item, "id_hoaDon")}`,
         field(customer || {}, "hoTen") || "Khách hàng",
@@ -25,10 +30,262 @@ export async function getOrders() {
         field(item, "id_hoaDon"),
         trangThai,
         field(employee || {}, "hoTen") || "Chưa phân công",
-        date(field(item, "ngayGiao"))
+        date(field(item, "ngayGiao")),
+        hasPromotion
       ];
     });
   });
+}
+
+export async function createOrder(record) {
+  const customerId = record.customerId;
+  const employeeId = record.employeeId;
+  const dateParts = Object.fromEntries(new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(new Date()).map(part => [part.type, part.value]));
+  const orderDate = `${dateParts.year}-${dateParts.month}-${dateParts.day}`;
+  if (customerId == null || String(customerId).trim() === "") throw new Error("Vui lòng chọn khách hàng.");
+  if (employeeId == null || String(employeeId).trim() === "") throw new Error("Không xác định được nhân viên đang đăng nhập.");
+  if (!Array.isArray(record.items) || record.items.length === 0) throw new Error("Vui lòng thêm ít nhất một sản phẩm.");
+
+  const quantities = new Map();
+  for (const item of record.items) {
+    const productId = item.productId;
+    const quantity = Number(item.quantity);
+    if (productId == null || String(productId).trim() === "") throw new Error("Vui lòng chọn sản phẩm.");
+    if (!Number.isInteger(quantity) || quantity <= 0) throw new Error("Số lượng phải là số nguyên lớn hơn 0.");
+    const key = String(productId);
+    const existing = quantities.get(key);
+    quantities.set(key, { productId, quantity: (existing?.quantity || 0) + quantity });
+  }
+
+  const raw = await fetchTables(["KHACHHANG", "DIACHIGIAOHANG", "SANPHAM"]);
+  const customer = (raw.KHACHHANG || []).find(item =>
+    String(field(item, "id_khachHang")) === String(customerId)
+  );
+  if (!customer) throw new Error("Không tìm thấy khách hàng đã chọn.");
+  const addressId = record.addressId == null || String(record.addressId).trim() === "" ? null : record.addressId;
+  if (addressId != null && !(raw.DIACHIGIAOHANG || []).some(item =>
+    String(field(item, "id_diaChi")) === String(addressId) &&
+    String(field(item, "id_khachHang")) === String(customerId)
+  )) {
+    throw new Error("Địa chỉ giao hàng không thuộc khách hàng đã chọn.");
+  }
+
+  const products = raw.SANPHAM || [];
+  const items = [...quantities.values()].map(item => {
+    const product = products.find(entry =>
+      String(field(entry, "id_sanPham")) === String(item.productId)
+    );
+    if (!product || Number(field(product, "trangThai") ?? 1) === 0 || Number(field(product, "isDeleted") ?? 0) === 1) {
+      throw new Error("Sản phẩm đã chọn không còn kinh doanh.");
+    }
+    const stock = Number(field(product, "soLuong") || 0);
+    if (stock < item.quantity) {
+      throw new Error(`Sản phẩm ${field(product, "tenSanPham") || item.productId} không đủ tồn kho.`);
+    }
+    const price = Number(field(product, "donGia") || 0);
+    if (!Number.isFinite(price) || price <= 0) throw new Error("Đơn giá sản phẩm không hợp lệ.");
+    return {
+      productId: field(product, "id_sanPham"),
+      productName: field(product, "tenSanPham") || item.productId,
+      quantity: item.quantity,
+      price,
+      stock,
+      lineTotal: price * item.quantity
+    };
+  });
+  const total = items.reduce((sum, item) => sum + item.lineTotal, 0);
+  let promotionData = null;
+  if (record.promotion) {
+    const selection = record.promotion;
+    if (!["invoice", "voucher"].includes(selection.type) || selection.programId == null) {
+      throw new Error("Khuyến mãi đã chọn không hợp lệ.");
+    }
+    const promotionRaw = await fetchTables(["CHUONGTRINHKHUYENMAI", "KMTHEOHD", "KMTHEOVOUCHER"]);
+    const program = (promotionRaw.CHUONGTRINHKHUYENMAI || []).find(item =>
+      String(field(item, "id_maCTKM")) === String(selection.programId)
+    );
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+    if (
+      !program ||
+      Number(field(program, "trangThai") ?? 1) === 0 ||
+      Number(field(program, "isDeleted") ?? 0) === 1 ||
+      date(field(program, "ngayBD")) > today ||
+      date(field(program, "ngayKT")) < today
+    ) {
+      throw new Error("Khuyến mãi đã chọn không còn hiệu lực.");
+    }
+
+    if (selection.type === "invoice") {
+      const rules = (promotionRaw.KMTHEOHD || []).filter(item =>
+        String(field(item, "id_maCTKM")) === String(selection.programId) &&
+        Number(field(item, "trangThai") ?? field(program, "trangThai") ?? 1) !== 0
+      );
+      const eligibleRule = rules
+        .filter(item => Number(field(item, "mucTienKM") || 0) <= total)
+        .sort((a, b) => Number(field(b, "mucTienKM") || 0) - Number(field(a, "mucTienKM") || 0))[0];
+      if (!eligibleRule) {
+        const minimum = rules.reduce((lowest, item) =>
+          Math.min(lowest, Number(field(item, "mucTienKM") || 0)), Infinity
+        );
+        if (!Number.isFinite(minimum)) throw new Error("Khuyến mãi theo hóa đơn không còn khả dụng.");
+        throw new Error(`Tổng hóa đơn chưa đạt mức tối thiểu ${minimum} ₫ để áp dụng khuyến mãi.`);
+      }
+      promotionData = {
+        type: "invoice",
+        programId: selection.programId,
+        percent: Number(field(eligibleRule, "phanTram"))
+      };
+    } else {
+      const voucher = (promotionRaw.KMTHEOVOUCHER || []).find(item =>
+        String(field(item, "id_maCTKM")) === String(selection.programId) &&
+        String(field(item, "id_voucher")) === String(selection.voucherId)
+      );
+      if (!voucher || Number(field(voucher, "trangThai") ?? field(program, "trangThai") ?? 1) === 0) {
+        throw new Error("Voucher đã chọn không còn hiệu lực.");
+      }
+      const remaining = Number(field(voucher, "soLuongHienTai") ?? field(voucher, "soLuong") ?? 0);
+      if (remaining <= 0) throw new Error("Voucher đã hết lượt sử dụng.");
+      promotionData = {
+        type: "voucher",
+        programId: selection.programId,
+        voucherId: selection.voucherId,
+        percent: Number(field(voucher, "phanTram")),
+        remaining,
+        voucher
+      };
+    }
+    if (!Number.isFinite(promotionData.percent) || promotionData.percent <= 0 || promotionData.percent > 100) {
+      throw new Error("Mức giảm của khuyến mãi không hợp lệ.");
+    }
+  }
+  const discount = promotionData ? Math.round(total * promotionData.percent / 100) : 0;
+  const payableTotal = Math.max(0, total - discount);
+  const reservedItems = [];
+  let reservedVoucher = null;
+  let orderId = null;
+
+  try {
+    for (const item of items) {
+      const updated = await updateRecord("SANPHAM", {
+        id_sanPham: item.productId,
+        soLuong: item.stock
+      }, {
+        soLuong: item.stock - item.quantity
+      });
+      if (!Array.isArray(updated) || updated.length === 0) {
+        throw new Error(`Tồn kho sản phẩm ${item.productName} vừa thay đổi. Hãy tải lại và thử lại.`);
+      }
+      reservedItems.push(item);
+    }
+    if (promotionData?.type === "voucher") {
+      const voucherMatch = {
+        id_maCTKM: promotionData.programId,
+        id_voucher: promotionData.voucherId
+      };
+      const currentRemaining = field(promotionData.voucher, "soLuongHienTai");
+      if (currentRemaining != null) voucherMatch.soLuongHienTai = currentRemaining;
+      const updatedVoucher = await updateRecord("KMTHEOVOUCHER", voucherMatch, {
+        soLuongHienTai: promotionData.remaining - 1
+      });
+      if (!Array.isArray(updatedVoucher) || updatedVoucher.length === 0) {
+        throw new Error("Voucher vừa được sử dụng hết. Hãy tải lại và thử lại.");
+      }
+      reservedVoucher = {
+        programId: promotionData.programId,
+        voucherId: promotionData.voucherId,
+        remaining: promotionData.remaining
+      };
+    }
+
+    const inserted = await insertRecord("HOADON", {
+      ID_khachHang: customerId,
+      CCCD_nhanVien: employeeId,
+      ngayDat: orderDate,
+      ngayGiao: null,
+      ID_diaChiGiaoHang: addressId,
+      tongTien: total,
+      thanhTien: payableTotal,
+      trangThai: 2,
+      ID_maCTKM: promotionData?.programId ?? null,
+      ID_voucher: promotionData?.type === "voucher" ? promotionData.voucherId : null
+    });
+    const row = Array.isArray(inserted) ? inserted[0] : inserted;
+    orderId = field(row || {}, "id_hoaDon");
+    if (orderId == null) throw new Error("Không lấy được mã hóa đơn vừa tạo.");
+
+    for (const item of items) {
+      await insertRecord("CHITIETHOADON", {
+        ID_hoaDon: orderId,
+        ID_sanPham: item.productId,
+        soLuong: item.quantity,
+        donGia: item.price,
+        thanhTien: item.lineTotal
+      });
+    }
+  } catch (error) {
+    const rollbackErrors = [];
+    if (orderId != null) {
+      try { await deleteRecord("CHITIETHOADON", { id_hoaDon: orderId }); }
+      catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
+      try { await deleteRecord("HOADON", { id_hoaDon: orderId }); }
+      catch (rollbackError) { rollbackErrors.push(rollbackError.message); }
+    }
+    if (reservedVoucher) {
+      try {
+        const restored = await updateRecord("KMTHEOVOUCHER", {
+          id_maCTKM: reservedVoucher.programId,
+          id_voucher: reservedVoucher.voucherId,
+          soLuongHienTai: reservedVoucher.remaining - 1
+        }, {
+          soLuongHienTai: reservedVoucher.remaining
+        });
+        if (!Array.isArray(restored) || restored.length === 0) {
+          rollbackErrors.push(`Không thể khôi phục số lượng voucher ${reservedVoucher.voucherId}.`);
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError.message);
+      }
+    }
+    for (const item of reservedItems.reverse()) {
+      try {
+        const restored = await updateRecord("SANPHAM", {
+          id_sanPham: item.productId,
+          soLuong: item.stock - item.quantity
+        }, {
+          soLuong: item.stock
+        });
+        if (!Array.isArray(restored) || restored.length === 0) {
+          rollbackErrors.push(`Không thể khôi phục tồn kho sản phẩm ${item.productName}.`);
+        }
+      } catch (rollbackError) {
+        rollbackErrors.push(rollbackError.message);
+      }
+    }
+    invalidate("orders");
+    invalidate("customers");
+    invalidate("products");
+    invalidate("promotions");
+    if (rollbackErrors.length) {
+      throw new Error(`${error.message} Không thể hoàn tác đầy đủ: ${rollbackErrors.join(" ")}`);
+    }
+    throw error;
+  }
+
+  invalidate("orders");
+  invalidate("customers");
+  invalidate("products");
+  if (reservedVoucher) invalidate("promotions");
+  return orderId;
 }
 
 export async function getOrderById(orderId) {
@@ -58,12 +315,19 @@ export async function getOrderById(orderId) {
   const statusText = orderStatusText(trangThai);
   const programId = field(item, "id_maCTKM");
   const voucherId = field(item, "id_voucher");
-  const invoicePromotion = invoicePromotions.find(entry =>
+  const total = Number(field(item, "tongTien") || 0);
+  const hasVoucher = voucherId != null && String(voucherId).trim() !== "" && String(voucherId).trim() !== "0";
+  const matchingInvoicePromotions = invoicePromotions.filter(entry =>
     String(field(entry, "id_maCTKM")) === String(programId)
   );
-  const voucherPromotion = voucherPromotions.find(entry =>
-    String(field(entry, "id_voucher")) === String(voucherId)
-  );
+  const invoicePromotion = hasVoucher ? null : matchingInvoicePromotions
+    .filter(entry => Number(field(entry, "mucTienKM") || 0) <= total)
+    .sort((a, b) => Number(field(b, "mucTienKM") || 0) - Number(field(a, "mucTienKM") || 0))[0]
+    || matchingInvoicePromotions[0];
+  const voucherPromotion = hasVoucher ? voucherPromotions.find(entry =>
+    String(field(entry, "id_voucher")) === String(voucherId) &&
+    String(field(entry, "id_maCTKM")) === String(programId)
+  ) : null;
   const program = programs.find(entry =>
     String(field(entry, "id_maCTKM")) === String(programId)
   );
@@ -74,7 +338,6 @@ export async function getOrderById(orderId) {
   if (voucherPromotion) {
     promotionLabels.push(`Voucher: ${voucherId} (-${field(voucherPromotion, "phanTram") || 0}%)`);
   }
-  const total = Number(field(item, "tongTien") || 0);
   const payableTotal = Number(field(item, "thanhTien") ?? total);
   return {
     rawId: field(item, "id_hoaDon"),

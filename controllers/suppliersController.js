@@ -6,7 +6,7 @@ import { getProvinces, getWards } from "../models/vietnamAddressModel.js";
 async function getAddressFields() {
   const provinces = await getProvinces();
   return [
-    { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinces.map(item => ({ value: String(item.code), label: item.name })) },
+    { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinces.map(item => ({ value: String(item.code), label: item.name })), placeholder: "Chọn tỉnh/thành phố" },
     { name: "phuongXa", label: "Phường/Xã", options: [], dependsOn: "tinhThanh", placeholder: "Chọn phường/xã", loadOptions: async provinceCode => (await getWards(provinceCode)).map(item => ({ value: String(item.code), label: item.name })) },
     { name: "duong", label: "Số nhà, tên đường" }
   ];

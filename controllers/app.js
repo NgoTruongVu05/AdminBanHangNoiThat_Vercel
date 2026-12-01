@@ -3,7 +3,7 @@ import { initDashboard } from "./dashboardController.js";
 import { initProducts, openAddProduct } from "./productsController.js";
 import { initCategories, openAddCategory } from "./categoriesController.js";
 import { initWoods, openAddWood } from "./woodsController.js";
-import { initOrders } from "./ordersController.js";
+import { initOrders, openAddOrder } from "./ordersController.js";
 import { initImports, openAddImport } from "./importsController.js";
 import { initSuppliers, openAddSupplier } from "./suppliersController.js";
 import { initCustomers, openAddCustomer } from "./customersController.js";
@@ -28,7 +28,7 @@ const titles = {
 };
 const views = { dashboard: "dashboard", products: "products", categories: "categories", woods: "woods", styles: "styles", imports: "imports", suppliers: "suppliers", orders: "orders", customers: "customers", promotions: "promotions", staff: "staff", accounts: "accounts" };
 const controllers = { dashboard: initDashboard, products: initProducts, categories: initCategories, woods: initWoods, styles: initStyles, imports: initImports, suppliers: initSuppliers, orders: initOrders, customers: initCustomers, promotions: initPromotions, staff: initStaff, accounts: initAccounts };
-const addActions = { products: openAddProduct, categories: openAddCategory, woods: openAddWood, styles: openAddStyle, imports: openAddImport, suppliers: openAddSupplier, customers: openAddCustomer, staff: openAddStaff, promotions: openAddPromotion };
+const addActions = { products: openAddProduct, categories: openAddCategory, woods: openAddWood, styles: openAddStyle, imports: openAddImport, suppliers: openAddSupplier, orders: openAddOrder, customers: openAddCustomer, staff: openAddStaff, promotions: openAddPromotion };
 const refreshAfterAdd = () => {
   clearRemoteTableCache();
   return render();

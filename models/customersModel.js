@@ -70,3 +70,24 @@ export async function getCustomers() {
     });
   });
 }
+
+export async function getOrderCustomerOptions() {
+  const [customers, raw] = await Promise.all([
+    getCustomers(),
+    fetchTables(["DIACHIGIAOHANG"])
+  ]);
+  const addresses = raw.DIACHIGIAOHANG || [];
+  return customers
+    .filter(customer => customer.trangThai !== 0)
+    .map(customer => {
+      const customerAddresses = addresses.filter(address =>
+        String(field(address, "id_khachHang")) === String(customer.rawId)
+      );
+      const address = customerAddresses.find(item => Number(field(item, "macDinh")) === 1) || customerAddresses[0];
+      return {
+        value: customer.rawId,
+        label: `${customer.name}${customer.phone ? ` (${customer.phone})` : ""}`,
+        addressId: field(address || {}, "id_diaChi") || null
+      };
+    });
+}

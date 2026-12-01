@@ -70,10 +70,12 @@ export async function getProducts() {
 export async function getProductOptions() {
   const raw = await fetchTables(["SANPHAM"]);
   return (raw.SANPHAM || [])
-    .filter(item => field(item, "trangThai") !== 0)
+    .filter(item => Number(field(item, "trangThai") ?? 1) !== 0 && Number(field(item, "isDeleted") ?? 0) !== 1)
     .map(item => ({
       value: field(item, "id_sanPham"),
       label: field(item, "tenSanPham") || "",
-      price: Number(field(item, "donGia") || 0)
+      price: Number(field(item, "donGia") || 0),
+      stock: Number(field(item, "soLuong") || 0),
+      isDeleted: Number(field(item, "isDeleted") ?? 0)
     }));
 }

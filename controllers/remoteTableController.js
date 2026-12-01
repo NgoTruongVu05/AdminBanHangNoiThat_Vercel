@@ -44,7 +44,7 @@ export async function initRemoteTable(type, query, onQueryChange, loadData, opti
         `<td>` +
         `<span class="${row.trangThai === 0 ? "locked" : "green"} tag">${escape(row.status)}</span>` +
         `</td>` +
-        `<td class="actions w-28">${materialIcon("edit")} ${materialIcon("delete")}</td>` +
+        `<td class="actions w-28">${actionCell(row, index)}</td>` +
         `</tr>`
     },
     customers: {
@@ -84,8 +84,8 @@ export async function initRemoteTable(type, query, onQueryChange, loadData, opti
         (row.status === "Đang nhập"
           ? `<button type="button" class="icon-btn" title="Sửa" data-edit-index="${index}">${materialIcon("edit")}</button>` +
           `<button type="button" class="icon-btn" title="Duyệt phiếu" data-approve-index="${index}">${materialIcon("check_circle")}</button>`
-          : `<span class="muted">—</span>`)
-          `</td>` +
+          : `<span class="muted">—</span>`) +
+        `</td>` +
         `</tr>`
     },
     promotions: {
