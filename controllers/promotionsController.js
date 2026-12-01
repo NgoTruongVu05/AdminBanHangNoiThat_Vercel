@@ -19,7 +19,11 @@ export function initPromotions(query, rerender) {
 
   const activateTab = tab => {
     activePromoTab = tab || "programs";
-    document.querySelectorAll(".promo-tab").forEach(item => item.classList.toggle("active", item.dataset.promoTab === activePromoTab));
+    document.querySelectorAll(".promo-tab").forEach(item => {
+      const active = item.dataset.promoTab === activePromoTab;
+      item.classList.toggle("active", active);
+      item.setAttribute("aria-pressed", String(active));
+    });
     document.querySelectorAll(".promo-panel").forEach(panel => {
       panel.style.display = panel.dataset.promoPanel === activePromoTab ? "" : "none";
     });
@@ -60,7 +64,8 @@ async function loadAndRender(selectedProgramId = null) {
       <tr data-view-program="${escapeHtml(program.id)}">
         <td class="code">${escapeHtml(program.id)}</td>
         <td><b>${escapeHtml(program.name)}</b><div class="sub">${escapeHtml(program.note || "")}</div></td>
-        <td class="mono">${escapeHtml(program.ngayBD)}<br>→ ${escapeHtml(program.ngayKT)}</td>
+        <td class="mono">${escapeHtml(program.ngayBD)}</td>
+        <td class="mono">${escapeHtml(program.ngayKT)}</td>
         <td><span class="tag">${program.count}</span></td>
         <td><span class="tag ${Number(program.trangThai) === 0 ? "locked" : "green"}">${escapeHtml(program.status)}</span></td>
         <td class="actions">${Number(program.isDeleted) === 1 ? `<button type="button" class="icon-btn danger" title="Xóa" data-program-delete="${escapeHtml(program.id)}">${materialIcon("delete")}</button>` : ""}<button type="button" class="icon-btn" title="Sửa" data-program-edit="${escapeHtml(program.id)}">${materialIcon("edit")}</button><button type="button" class="icon-btn" title="${Number(program.trangThai) === 0 ? "Mở khóa" : "Khóa"}" data-program-toggle="${escapeHtml(program.id)}">${materialIcon(Number(program.trangThai) === 0 ? "lock_open" : "lock")}</button></td>

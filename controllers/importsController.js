@@ -60,6 +60,8 @@ export async function openAddImport(existingImport = null) {
     `<option value="${escapeHtml(supplier.value)}" ${importData && String(importData.supplierId) === String(supplier.value) ? "selected" : ""}>${escapeHtml(supplier.label)}</option>`
   ).join("");
 
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
   backdrop.innerHTML = `
     <form class="modal" style="max-width:780px;">
       <h2>${existingImport ? "Sửa phiếu nhập" : "Tạo phiếu nhập"}</h2>

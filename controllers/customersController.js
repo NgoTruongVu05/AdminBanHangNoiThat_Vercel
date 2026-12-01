@@ -70,7 +70,7 @@ export async function openAddCustomer() {
         showEditForm({
           title: "Sửa địa chỉ",
           fields: [
-            { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions },
+            { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions, placeholder: "Chọn tỉnh/thành phố" },
             { name: "phuongXa", label: "Phường/Xã", options: [], dependsOn: "tinhThanh", placeholder: "Chọn phường/xã", loadOptions: async code => (await getWards(code)).map(item => ({ value: String(item.code), label: item.name })) },
             { name: "duong", label: "Số nhà, tên đường" }
           ],
@@ -97,7 +97,7 @@ export async function openAddCustomer() {
     showAddForm({
       title: "Thêm địa chỉ",
       fields: [
-        { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions },
+        { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions, placeholder: "Chọn tỉnh/thành phố" },
         { name: "phuongXa", label: "Phường/Xã", options: [], dependsOn: "tinhThanh", placeholder: "Chọn phường/xã", loadOptions: async code => (await getWards(code)).map(item => ({ value: String(item.code), label: item.name })) },
         { name: "duong", label: "Số nhà, tên đường" }
       ],
@@ -211,7 +211,7 @@ export async function openEditCustomer(customer) {
         showEditForm({
           title: "Sửa địa chỉ",
           fields: [
-            { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions },
+            { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions, placeholder: "Chọn tỉnh/thành phố" },
             { name: "phuongXa", label: "Phường/Xã", options: [], dependsOn: "tinhThanh", placeholder: "Chọn phường/xã", loadOptions: async code => (await getWards(code)).map(item => ({ value: String(item.code), label: item.name })) },
             { name: "duong", label: "Số nhà, tên đường" }
           ],
@@ -237,7 +237,7 @@ export async function openEditCustomer(customer) {
     showAddForm({
       title: "Thêm địa chỉ",
       fields: [
-        { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions },
+        { name: "tinhThanh", label: "Tỉnh/Thành phố", options: provinceOptions, placeholder: "Chọn tỉnh/thành phố" },
         { name: "phuongXa", label: "Phường/Xã", options: [], dependsOn: "tinhThanh", placeholder: "Chọn phường/xã", loadOptions: async code => (await getWards(code)).map(item => ({ value: String(item.code), label: item.name })) },
         { name: "duong", label: "Số nhà, tên đường" }
       ],

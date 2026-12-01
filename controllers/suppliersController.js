@@ -16,9 +16,28 @@ export function initSuppliers(query, rerender) {
   const loadSuppliers = async () => {
     const [suppliers, provinces] = await Promise.all([getSuppliers(), getProvinces()]);
     const provinceNames = new Map(provinces.map(item => [String(item.code), item.name]));
+    const provinceCodes = [...new Set(suppliers.map(item => String(item.tinhThanh)).filter(Boolean))];
+    const wardsByProvince = new Map(await Promise.all(
+      provinceCodes.map(async code => {
+        try {
+          return [code, await getWards(code)];
+        } catch (error) {
+          console.warn(`Không thể tra tên phường/xã cho tỉnh ${code}:`, error);
+          return [code, []];
+        }
+      })
+    ));
+    const wardNames = new Map();
+    wardsByProvince.forEach((wards, provinceCode) => {
+      wards.forEach(ward => wardNames.set(`${provinceCode}:${ward.code}`, ward.name));
+    });
     return suppliers.map(item => ({
       ...item,
-      address: [item.duong, item.phuongXa ? `Phường/Xã ${item.phuongXa}` : "", provinceNames.get(String(item.tinhThanh))].filter(Boolean).join(", ")
+      address: [
+        item.duong,
+        item.phuongXa ? wardNames.get(`${item.tinhThanh}:${item.phuongXa}`) || item.phuongXa : "",
+        provinceNames.get(String(item.tinhThanh))
+      ].filter(Boolean).join(", ")
     }));
   };
   return initRemoteTable("suppliers", query, rerender, loadSuppliers, {

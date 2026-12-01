@@ -1,11 +1,15 @@
-<div style="display:flex;justify-content:flex-end;margin-bottom:12px;">
+<div class="promo-page-header">
+  <div>
+    <h1>Chương trình khuyến mãi</h1>
+    <p>Quản lý chương trình và các ưu đãi theo sản phẩm, hóa đơn hoặc voucher.</p>
+  </div>
   <button class="btn" id="add-btn"><span class="material-symbols-outlined" aria-hidden="true">add</span><span>Thêm chương trình khuyến mãi</span></button>
 </div>
-<div class="promo-tabs">
-  <button type="button" class="promo-tab active" data-promo-tab="programs">Chương trình khuyến mãi</button>
-  <button type="button" class="promo-tab" data-promo-tab="product">Khuyến mãi theo sản phẩm</button>
-  <button type="button" class="promo-tab" data-promo-tab="invoice">Khuyến mãi theo hóa đơn</button>
-  <button type="button" class="promo-tab" data-promo-tab="voucher">Khuyến mãi theo voucher</button>
+<div class="promo-tabs" role="group" aria-label="Loại khuyến mãi">
+  <button type="button" class="promo-tab active" aria-pressed="true" data-promo-tab="programs">Chương trình</button>
+  <button type="button" class="promo-tab" aria-pressed="false" data-promo-tab="product">Theo sản phẩm</button>
+  <button type="button" class="promo-tab" aria-pressed="false" data-promo-tab="invoice">Theo hóa đơn</button>
+  <button type="button" class="promo-tab" aria-pressed="false" data-promo-tab="voucher">Theo voucher</button>
 </div>
 
 <section class="master-detail promo-panel promotions-layout" data-promo-panel="programs">
@@ -13,7 +17,7 @@
     <div class="list-heading"><h2>Danh sách chương trình</h2><span id="programs-count"></span></div>
     <div class="table-wrap master-table-wrap">
       <table class="data-table master-table">
-        <thead><tr><th>Mã KM</th><th>Tên chương trình</th><th>Thời gian</th><th>CTKM</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+        <thead><tr><th>Mã KM</th><th>Tên chương trình</th><th>Bắt đầu</th><th>Kết thúc</th><th>CTKM</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
         <tbody id="programs-body"></tbody>
       </table>
     </div>

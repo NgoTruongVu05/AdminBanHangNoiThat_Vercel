@@ -166,7 +166,7 @@ export function showAddForm({ title, fields, onSubmit }) {
       ? backdrop.querySelector(`[name="${field.dependsOn}"]`)?.value
       : null;
     const options = (field.options || []).filter(option =>
-      !field.dependsOn || String(option.categoryId) === String(dependencyValue)
+      !field.dependsOn || typeof field.loadOptions === "function" || String(option.categoryId) === String(dependencyValue)
     );
     return `${field.placeholder ? `<option value="">${escapeHtml(field.placeholder)}</option>` : ""}
       ${options.map(option => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(selectedValue) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}`;
@@ -249,7 +249,7 @@ export function showEditForm({ title, fields, initialValues = {}, onSubmit, succ
       ? backdrop.querySelector(`[name="${field.dependsOn}"]`)?.value
       : null;
     const options = (field.options || []).filter(option =>
-      !field.dependsOn || String(option.categoryId) === String(dependencyValue)
+      !field.dependsOn || typeof field.loadOptions === "function" || String(option.categoryId) === String(dependencyValue)
     );
     return `${field.placeholder ? `<option value="">${escapeHtml(field.placeholder)}</option>` : ""}
       ${options.map(option => `<option value="${escapeHtml(option.value)}" ${String(option.value) === String(selectedValue) ? "selected" : ""}>${escapeHtml(option.label)}</option>`).join("")}`;
